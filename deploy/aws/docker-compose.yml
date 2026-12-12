@@ -1,0 +1,30 @@
+# Doodlify backend on one server: the API plus Caddy for automatic HTTPS.
+# setup.sh writes the .env file next to this one (DOMAIN and ALLOWED_ORIGINS).
+services:
+  api:
+    build: ../..
+    restart: unless-stopped
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_VIDEO_SECONDS: ${MAX_VIDEO_SECONDS:-10}
+      WORKERS: ${WORKERS:-1}
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/aws/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  caddy_data: {}

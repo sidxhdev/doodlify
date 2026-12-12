@@ -1,5 +1,5 @@
-# Doodlify backend (FastAPI) for Hugging Face Spaces, Render or any Docker host.
-# (Hugging Face Spaces runs containers as user id 1000, hence the fixed uid below.)
+# Doodlify backend (FastAPI) for AWS EC2 (see deploy/aws), Render or any Docker host.
+# The app runs as a normal user (uid 1000) rather than root.
 FROM python:3.12-slim
 
 RUN apt-get update \

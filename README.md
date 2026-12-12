@@ -121,8 +121,8 @@ doodlify/
   run.sh, run.bat         double-click launchers
   backend/app.py          FastAPI web API
   frontend/               React + TypeScript website (Vite)
-  Dockerfile              backend image (Hugging Face Spaces, Render, any Docker host)
-  deploy/huggingface/     Hugging Face Space settings and upload script
+  Dockerfile              backend image (AWS, Render, any Docker host)
+  deploy/aws/             AWS EC2 setup script, Docker Compose and Caddy (HTTPS)
   render.yaml             Render settings (paid alternative)
   frontend/vercel.json    Vercel settings
   input/, output/         your files
@@ -182,7 +182,7 @@ npm run dev
 
 Open http://localhost:5173. In development, the website forwards `/api` calls to `localhost:8000`, so no settings are needed.
 
-**Optional: run the backend in Docker** (the same as on Hugging Face):
+**Optional: run the backend in Docker** (the same as on the server):
 
 ```bash
 docker build -t doodlify-api .
@@ -193,49 +193,80 @@ docker run --rm -p 8000:8000 doodlify-api
 
 ### Deploy
 
-The backend goes on **Hugging Face Spaces** (free, no card) and the website on **Vercel** (free). Deploy the backend first, because the website needs its address.
+The backend goes on one **AWS EC2** server and the website on **Vercel** (free). Deploy the backend first, because the website needs its address.
 
-First, push the project to GitHub:
+First, push the project to GitHub. The server downloads the code from there, so the repository must be public, or set `REPO` to a URL the server can read.
 
 ```bash
 git add .
 git commit -m "Doodlify"
-git push -u origin main
+git push
 ```
 
-#### 1. Backend on Hugging Face Spaces
+#### 1. Backend on AWS EC2
 
-1. Make a free account at https://huggingface.co/join.
-2. Create a Space at https://huggingface.co/new-space:
-   - **Space name:** `doodlify-api`
-   - **SDK:** **Docker** > **Blank**
-   - **Hardware:** **CPU basic (free)**
-   - **Visibility:** **Public** (the website needs to reach it)
-3. Create an access token at https://huggingface.co/settings/tokens > **Create new token** > type **Write**. Copy it.
-4. From the project folder, upload the backend (replace `YOUR-HF-NAME`):
+**Launch a server** in the AWS console (https://console.aws.amazon.com/ec2) > **Launch instance**:
 
-   ```bash
-   deploy/huggingface/push.sh YOUR-HF-NAME/doodlify-api
-   ```
+| Setting | Choose |
+|---|---|
+| Name | `doodlify-api` |
+| Image (AMI) | **Ubuntu Server 24.04 LTS** (64-bit x86) |
+| Instance type | **t3.small** (2 GB memory). `t3.micro` (1 GB) is cheaper but tight; the setup adds 2 GB of swap as a safety net. Check which types the Free Tier or your credits cover. |
+| Key pair | **Create new key pair** > download the `.pem` file (you need it to log in) |
+| Network settings | Tick **Allow SSH traffic**, **Allow HTTPS traffic** and **Allow HTTP traffic** from the internet |
+| Storage | **20 GB** gp3 |
 
-   When git asks, the **username** is your Hugging Face name and the **password** is the token from step 3.
-   The script uploads only the backend files that git tracks, with [deploy/huggingface/README.md](deploy/huggingface/README.md) as the Space's settings.
-5. Open `https://huggingface.co/spaces/YOUR-HF-NAME/doodlify-api` and wait until it says **Running**. The first build takes about 10 minutes.
-6. Your backend address is `https://YOUR-HF-NAME-doodlify-api.hf.space`. The script prints it. Check that `https://YOUR-HF-NAME-doodlify-api.hf.space/api/health` shows `{"ok":true}`.
+Press **Launch instance**.
 
-To update the backend later, commit your changes and run the same `push.sh` command again.
+**Give it a fixed address**, so it does not change when the server restarts: **EC2 > Elastic IPs > Allocate Elastic IP address**, then **Actions > Associate** it with `doodlify-api`. An Elastic IP is free while it is attached to a running server.
+
+**Install Doodlify.** On the instance page, click **Connect > EC2 Instance Connect > Connect** to get a terminal in your browser. Or from your computer: `ssh -i doodlify.pem ubuntu@YOUR-ELASTIC-IP`. Then run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sidxhdev/doodlify/main/deploy/aws/setup.sh -o setup.sh
+sudo bash setup.sh
+```
+
+The first run takes about 10-15 minutes. [deploy/aws/setup.sh](deploy/aws/setup.sh):
+
+1. Adds swap.
+2. Installs Docker.
+3. Downloads the code to `/opt/doodlify`.
+4. Builds the backend.
+5. Starts it behind **Caddy**, which gets a free HTTPS certificate automatically.
+
+At the end, it prints your backend address, for example:
+
+```
+https://3-110-25-7.sslip.io
+```
+
+([sslip.io](https://sslip.io) turns the server's IP into a free web name, so HTTPS works without buying a domain. To use your own domain, point it at the Elastic IP and run `sudo DOMAIN=api.example.com bash setup.sh`.)
+
+Check that `https://YOUR-ADDRESS/api/health` shows `{"ok":true}`. The first time, HTTPS can take a minute to start.
+
+**Update later:** commit and push your changes, then on the server run `sudo bash /opt/doodlify/deploy/aws/setup.sh https://YOUR-SITE.vercel.app`.
+
+**Useful commands** on the server:
+
+```bash
+cd /opt/doodlify/deploy/aws
+sudo docker compose ps            # is it running?
+sudo docker compose logs -f api   # live logs (Ctrl+C to stop watching)
+sudo docker compose restart api   # restart the backend
+```
 
 Good to know:
 
-- The free CPU has 2 cores and 16 GB of memory. Videos are made one at a time, about 15-25 seconds per photo; other visitors wait in line, and the website shows their place.
-- A free Space **sleeps after about 2 days without visits**. The next visit wakes it, which takes a minute or two. Opening the Space page also wakes it.
-- If it gets busy, upgrade the Space's hardware in its **Settings** (paid, per hour). No code changes are needed.
+- Videos are made one at a time (about 15-25 s per photo on a t3.small). Other visitors wait in line, and the website shows their place.
+- To handle more traffic, stop the instance and change its **instance type** to a bigger one (more CPUs). Then raise `WORKERS` in `deploy/aws/docker-compose.yml` to match.
+- **Cost:** you pay while the server runs, unless the Free Tier or your credits cover it. **Stop** or **terminate** the instance when you do not need it, and release the Elastic IP after terminating, or it is charged.
 
 #### 2. Website on Vercel
 
 1. Go to https://vercel.com/new and import your GitHub repository.
 2. Set **Root Directory** to `frontend`. Vercel detects Vite by itself.
-3. Under **Environment Variables**, add `VITE_API_URL` = your backend address, for example `https://YOUR-HF-NAME-doodlify-api.hf.space` (no `/` at the end).
+3. Under **Environment Variables**, add `VITE_API_URL` = your backend address, for example `https://3-110-25-7.sslip.io` (no `/` at the end).
 4. Press **Deploy**. You get an address such as `https://doodlify.vercel.app`.
 
 Or from a terminal:
@@ -251,12 +282,13 @@ npx vercel --prod
 
 #### 3. Connect them
 
-On Hugging Face, open your Space > **Settings** > **Variables and secrets** > **New variable**:
+Allow only your website to use the backend. On the server, run setup again with your Vercel address:
 
-- **Name:** `ALLOWED_ORIGINS`
-- **Value:** your Vercel address, for example `https://doodlify.vercel.app` (several: separate with commas)
+```bash
+sudo bash /opt/doodlify/deploy/aws/setup.sh https://doodlify.vercel.app
+```
 
-The Space restarts by itself. Until you set this, any website may call the backend.
+Several addresses: separate them with commas, for example `https://a.vercel.app,https://b.com`.
 
 Open the Vercel address and make a video to check everything works.
 
