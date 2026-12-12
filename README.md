@@ -121,8 +121,9 @@ doodlify/
   run.sh, run.bat         double-click launchers
   backend/app.py          FastAPI web API
   frontend/               React + TypeScript website (Vite)
-  Dockerfile              backend image for Render
-  render.yaml             Render settings
+  Dockerfile              backend image (Hugging Face Spaces, Render, any Docker host)
+  deploy/huggingface/     Hugging Face Space settings and upload script
+  render.yaml             Render settings (paid alternative)
   frontend/vercel.json    Vercel settings
   input/, output/         your files
   models/                 downloaded models (created on first run)
@@ -181,7 +182,7 @@ npm run dev
 
 Open http://localhost:5173. In development, the website forwards `/api` calls to `localhost:8000`, so no settings are needed.
 
-**Optional: run the backend in Docker** (the same as on Render):
+**Optional: run the backend in Docker** (the same as on Hugging Face):
 
 ```bash
 docker build -t doodlify-api .
@@ -192,34 +193,49 @@ docker run --rm -p 8000:8000 doodlify-api
 
 ### Deploy
 
-The backend goes on **Render** and the website on **Vercel**. Deploy the backend first, because the website needs its address.
+The backend goes on **Hugging Face Spaces** (free, no card) and the website on **Vercel** (free). Deploy the backend first, because the website needs its address.
 
-First, push the project to GitHub (or GitLab):
+First, push the project to GitHub:
 
 ```bash
 git add .
 git commit -m "Doodlify"
-git remote add origin https://github.com/YOUR-NAME/doodlify.git
 git push -u origin main
 ```
 
-#### 1. Backend on Render
+#### 1. Backend on Hugging Face Spaces
 
-1. Go to https://dashboard.render.com and choose **New > Blueprint**.
-2. Pick your repository. Render reads [render.yaml](render.yaml) and creates a web service called `doodlify-api` from the [Dockerfile](Dockerfile).
-3. When it asks for `ALLOWED_ORIGINS`, type `*` for now. You will change it in step 3 below.
-4. Press **Apply**. The first build takes about 10 minutes; it downloads the models into the image.
-5. Copy the service address, for example `https://doodlify-api.onrender.com`, and check that `https://doodlify-api.onrender.com/api/health` shows `{"ok":true}`.
+1. Make a free account at https://huggingface.co/join.
+2. Create a Space at https://huggingface.co/new-space:
+   - **Space name:** `doodlify-api`
+   - **SDK:** **Docker** > **Blank**
+   - **Hardware:** **CPU basic (free)**
+   - **Visibility:** **Public** (the website needs to reach it)
+3. Create an access token at https://huggingface.co/settings/tokens > **Create new token** > type **Write**. Copy it.
+4. From the project folder, upload the backend (replace `YOUR-HF-NAME`):
 
-> **Memory:** making a video needs about 500 MB of memory. In testing, the server was stopped for running out of memory with a 512 MB limit, so Render's **Free and Starter plans (512 MB) are too small**. `render.yaml` uses the **Standard** plan (2 GB). Keep `WORKERS=1` unless you pick a bigger plan.
+   ```bash
+   deploy/huggingface/push.sh YOUR-HF-NAME/doodlify-api
+   ```
 
-Without the Blueprint: choose **New > Web Service**, pick the repository, set **Language** to **Docker**, set **Health Check Path** to `/api/health`, and add the environment variables from the table below.
+   When git asks, the **username** is your Hugging Face name and the **password** is the token from step 3.
+   The script uploads only the backend files that git tracks, with [deploy/huggingface/README.md](deploy/huggingface/README.md) as the Space's settings.
+5. Open `https://huggingface.co/spaces/YOUR-HF-NAME/doodlify-api` and wait until it says **Running**. The first build takes about 10 minutes.
+6. Your backend address is `https://YOUR-HF-NAME-doodlify-api.hf.space`. The script prints it. Check that `https://YOUR-HF-NAME-doodlify-api.hf.space/api/health` shows `{"ok":true}`.
+
+To update the backend later, commit your changes and run the same `push.sh` command again.
+
+Good to know:
+
+- The free CPU has 2 cores and 16 GB of memory. Videos are made one at a time, about 15-25 seconds per photo; other visitors wait in line, and the website shows their place.
+- A free Space **sleeps after about 2 days without visits**. The next visit wakes it, which takes a minute or two. Opening the Space page also wakes it.
+- If it gets busy, upgrade the Space's hardware in its **Settings** (paid, per hour). No code changes are needed.
 
 #### 2. Website on Vercel
 
-1. Go to https://vercel.com/new and import the same repository.
+1. Go to https://vercel.com/new and import your GitHub repository.
 2. Set **Root Directory** to `frontend`. Vercel detects Vite by itself.
-3. Under **Environment Variables**, add `VITE_API_URL` = your Render address, for example `https://doodlify-api.onrender.com` (no `/` at the end).
+3. Under **Environment Variables**, add `VITE_API_URL` = your backend address, for example `https://YOUR-HF-NAME-doodlify-api.hf.space` (no `/` at the end).
 4. Press **Deploy**. You get an address such as `https://doodlify.vercel.app`.
 
 Or from a terminal:
@@ -227,7 +243,7 @@ Or from a terminal:
 ```bash
 cd frontend
 npx vercel link
-npx vercel env add VITE_API_URL production     # paste your Render address
+npx vercel env add VITE_API_URL production     # paste your backend address
 npx vercel --prod
 ```
 
@@ -235,9 +251,18 @@ npx vercel --prod
 
 #### 3. Connect them
 
-In Render, open `doodlify-api` > **Environment** and set `ALLOWED_ORIGINS` to your Vercel address, for example `https://doodlify.vercel.app`. Separate several addresses with commas. Save; Render restarts the service.
+On Hugging Face, open your Space > **Settings** > **Variables and secrets** > **New variable**:
+
+- **Name:** `ALLOWED_ORIGINS`
+- **Value:** your Vercel address, for example `https://doodlify.vercel.app` (several: separate with commas)
+
+The Space restarts by itself. Until you set this, any website may call the backend.
 
 Open the Vercel address and make a video to check everything works.
+
+#### Other option: Render (paid)
+
+[render.yaml](render.yaml) deploys the same backend on Render: **New > Blueprint** > pick the repository > set `ALLOWED_ORIGINS` > **Apply**. Render's Free and Starter plans (512 MB) are too small: in testing, the server ran out of memory at 512 MB. `render.yaml` uses the Standard plan (2 GB), which needs a card.
 
 ### Backend settings (environment variables)
 

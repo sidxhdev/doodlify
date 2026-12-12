@@ -1,10 +1,11 @@
-# Doodlify backend (FastAPI) for Render or any Docker host.
+# Doodlify backend (FastAPI) for Hugging Face Spaces, Render or any Docker host.
+# (Hugging Face Spaces runs containers as user id 1000, hence the fixed uid below.)
 FROM python:3.12-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home app \
+    && useradd --create-home --uid 1000 app \
     && mkdir /app && chown app /app
 WORKDIR /app
 
