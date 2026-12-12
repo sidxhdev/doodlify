@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- a slightly lopsided heart with a shine mark -->
-  <path d="M50 89 C 24 70, 5 50, 9.5 29 C 14 10, 39 7, 50.5 27.5 C 59 8, 85 8.5, 90.5 28 C 96 49, 77 68, 50 89 Z"
-        fill="#ff6eb4" stroke="#221c16" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M22 33 C 23 26, 28 21, 34 20" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
-</svg>

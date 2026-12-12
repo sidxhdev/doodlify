@@ -121,7 +121,6 @@ doodlify/
     styles/<name>.py      one file per style: crayon, paint, star, rings, spirals, sticker, ribbon,
                           eyes, aura
     people.py             heads, eyes, shoulders and hands (MediaPipe if installed, else from the mask)
-    assets/               SVG/PNG doodle loader; doodles/ holds spare shapes (not used by a style yet)
     helpers.py            drawing canvas, hand-drawn strokes (crayon/marker), outlines, wobble, chalk grain
     media.py              ffmpeg: read frames, write mp4
     models.py             model download and ONNX Runtime sessions

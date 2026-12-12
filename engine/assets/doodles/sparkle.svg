@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- a four-point sparkle with two little twinkles -->
-  <path d="M46 8 Q 49.5 42, 84 47 Q 50 52.5, 46.5 88 Q 42 53, 9 48 Q 42 42.5, 46 8 Z"
-        fill="#9b5de5" stroke="#221c16" stroke-width="4.5" stroke-linejoin="round"/>
-  <path d="M80 12 L80 26 M73 19 L87 19" fill="none" stroke="#221c16" stroke-width="4" stroke-linecap="round"/>
-  <path d="M18 76 L18 86 M13 81 L23 81" fill="none" stroke="#221c16" stroke-width="3.5" stroke-linecap="round"/>
-</svg>
