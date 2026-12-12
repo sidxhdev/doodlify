@@ -6,7 +6,7 @@ Doodlify turns a photo into a short, 3D-looking video and draws colourful, hand-
 2. It works out what is near and what is far, and turns the photo into a **3-second clip** where the camera gently moves through the scene.
 3. It finds the people and draws **wiggly outlines, stars, spirals and more** around them. The doodles stay behind the people.
 
-It works on videos too: the doodles are added to every frame and the original sound is kept.
+The folder tool on your computer also works on videos: the doodles are added to every frame and the original sound is kept. The website takes photos only.
 
 There are three ways to use it:
 
@@ -21,7 +21,7 @@ There are three ways to use it:
 ## Use the website
 
 1. Open the Doodlify website.
-2. **Choose a photo** (or a video).
+2. **Choose a photo** (JPG, PNG or WEBP). Photos over 1 MB are made smaller automatically before uploading.
 3. **Pick a style:** Crayon or Paint.
 4. **Pick a camera move:** Push in, Orbit or Sway.
 5. Press **Doodlify it!** and wait about a minute.
@@ -309,7 +309,7 @@ Open the Vercel address and make a video to check everything works.
 | `JOBS_DIR` | system temp folder | Where uploads and results are stored |
 | `DOODLIFY_MODELS` | `models/` | Where the model files are stored |
 
-Website setting: `VITE_API_URL` (see [frontend/.env.example](frontend/.env.example)).
+Website setting: `VITE_API_URL` (see [frontend/.env.example](frontend/.env.example)). The website's own photo limit (photos only, 1 MB, bigger photos shrunk in the browser) is `MAX_UPLOAD_MB` in [frontend/src/App.tsx](frontend/src/App.tsx).
 
 ### API
 

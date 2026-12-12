@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactElement } from "react";
-import { absolute, createJob, getJob, getOptions, type Job, type Motion, type Options, type Style } from "./api";
+import { absolute, createJob, getJob, getOptions, type Job, type Motion, type Style } from "./api";
 import { CrayonIcon, Decorations, PaintIcon, Squiggle } from "./Doodles";
+import { shrinkPhoto } from "./shrink";
 
 const STYLES: { id: Style; name: string; blurb: string; Icon: () => ReactElement }[] = [
   { id: "crayon", name: "Crayon", blurb: "Rainbow outlines and stars. Best for one person.", Icon: CrayonIcon },
@@ -13,12 +14,15 @@ const MOTIONS: { id: Motion; name: string; blurb: string }[] = [
   { id: "sway", name: "Sway", blurb: "Drifts left and right" },
 ];
 
+// The website only takes photos up to this size; bigger ones are shrunk in the browser first.
+// (Set here, not on the server, so changing it only needs a website deploy.)
+const MAX_UPLOAD_MB = 1;
+
 const STEP_TEXT: Record<string, string> = {
   "Finding people": "Finding the people",
   "Measuring depth": "Working out what is near and far",
   "Building the 3D scene": "Building the 3D scene",
   "Drawing doodles": "Drawing the doodles",
-  "Reading the video": "Reading your video",
 };
 
 export default function App() {
@@ -29,13 +33,14 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [opts, setOpts] = useState<Options | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [shrunk, setShrunk] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   // Asking for the options also wakes up a sleeping server early.
   useEffect(() => {
-    getOptions().then(setOpts).catch(() => undefined);
+    getOptions().catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -59,22 +64,27 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [job]);
 
-  const isVideo = !!file && file.type.startsWith("video/");
-  const maxMb = opts?.max_upload_mb ?? 50;
 
-  function pick(f: File | undefined) {
+  // Photos only. Bigger photos are shrunk in the browser to fit the upload limit.
+  async function pick(f: File | undefined) {
     if (!f) return;
     setError(null);
     if (/\.(heic|heif)$/i.test(f.name)) {
       return setError("iPhone HEIC photos aren't supported yet. Please save the photo as a JPG first.");
     }
-    if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) {
-      return setError("That doesn't look like a photo or a video. Try a JPG, PNG or MP4.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
+      return setError("Please choose a photo (JPG, PNG or WEBP). Videos aren't supported.");
     }
-    if (f.size > maxMb * 1024 * 1024) {
-      return setError(`That file is too big. The limit is ${maxMb} MB.`);
+    setPreparing(true);
+    try {
+      const small = await shrinkPhoto(f, MAX_UPLOAD_MB * 1024 * 1024);
+      setShrunk(small !== f);
+      setFile(small);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPreparing(false);
     }
-    setFile(f);
   }
 
   function onDrop(e: DragEvent) {
@@ -100,6 +110,7 @@ export default function App() {
     setJob(null);
     setError(null);
     setFile(null);
+    setShrunk(false);
   }
 
   const working = job && (job.status === "queued" || job.status === "running");
@@ -172,22 +183,22 @@ export default function App() {
                 tabIndex={0}
                 onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileInput.current?.click()}
               >
-                {preview ? (
-                  isVideo ? (
-                    <video src={preview} muted playsInline autoPlay loop />
-                  ) : (
-                    <img src={preview} alt="Your photo" />
-                  )
+                {preparing ? (
+                  <div className="drop-text">
+                    <strong>Getting your photo ready...</strong>
+                  </div>
+                ) : preview ? (
+                  <img src={preview} alt="Your photo" />
                 ) : (
                   <div className="drop-text">
                     <strong>Tap to choose a photo</strong>
-                    <span>or drag it here. Videos work too.</span>
+                    <span>or drag it here. JPG, PNG or WEBP.</span>
                   </div>
                 )}
                 <input
                   ref={fileInput}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,video/*"
+                  accept="image/jpeg,image/png,image/webp"
                   hidden
                   onChange={(e) => {
                     pick(e.target.files?.[0]);
@@ -200,9 +211,7 @@ export default function App() {
                   {file.name} <button className="link" onClick={() => fileInput.current?.click()}>change</button>
                 </p>
               )}
-              {isVideo && opts && (
-                <p className="hint">Videos are cut to the first {opts.max_video_seconds} seconds.</p>
-              )}
+              {shrunk && <p className="hint">Your photo was made smaller to fit the {MAX_UPLOAD_MB} MB limit.</p>}
             </section>
 
             <section>
@@ -225,8 +234,7 @@ export default function App() {
               </div>
             </section>
 
-            {!isVideo && (
-              <section>
+            <section>
                 <h2>
                   <span className="num">3</span> How should the camera move?
                 </h2>
@@ -244,9 +252,8 @@ export default function App() {
                   ))}
                 </div>
               </section>
-            )}
 
-            <button className="btn primary big" disabled={!file || uploading} onClick={start}>
+            <button className="btn primary big" disabled={!file || uploading || preparing} onClick={start}>
               {uploading ? "Uploading..." : "Doodlify it!"}
             </button>
           </>

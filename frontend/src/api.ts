@@ -10,16 +10,11 @@ export interface Job {
   status: "queued" | "running" | "done" | "error";
   progress: number;
   message: string;
-  kind: "photo" | "video";
   ahead?: number;
   result_url?: string;
   download_url?: string;
 }
 
-export interface Options {
-  max_upload_mb: number;
-  max_video_seconds: number;
-}
 
 async function readError(res: Response): Promise<string> {
   try {
@@ -42,7 +37,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const getOptions = () => call<Options>("/api/options");
+// Only used to wake the server up early; the answer is not needed.
+export const getOptions = () => call<unknown>("/api/options");
 
 export function createJob(file: File, style: Style, motion: Motion): Promise<Job> {
   const form = new FormData();
