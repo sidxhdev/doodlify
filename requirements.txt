@@ -1,0 +1,4 @@
+numpy>=1.26
+opencv-python-headless>=4.9
+# For an NVIDIA graphics card, replace this line with: onnxruntime-gpu (needs CUDA 12 and cuDNN 9)
+onnxruntime>=1.18

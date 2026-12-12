@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Downloaded models (fetched automatically on first run)
+models/
+
+# Your photos and videos
+input/*
+output/*
+!input/.gitkeep
+!output/.gitkeep
+
+# Website
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local

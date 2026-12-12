@@ -1,0 +1,8 @@
+.venv
+frontend
+models
+input
+output
+**/__pycache__
+*.md
+.git

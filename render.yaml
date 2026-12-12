@@ -1,0 +1,22 @@
+# Render Blueprint for the Doodlify backend (FastAPI in Docker).
+# In Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: doodlify-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Doodlify needs about 500 MB of memory while it works, so the 512 MB plans
+    # (free and starter) are too tight. "standard" has 2 GB.
+    plan: standard
+    healthCheckPath: /api/health
+    envVars:
+      # Your Vercel website address, so browsers are allowed to call the API.
+      # Example: https://doodlify.vercel.app (several: separate with commas).
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: MAX_VIDEO_SECONDS
+        value: "10"
+      - key: WORKERS
+        value: "1"
