@@ -321,7 +321,7 @@ export default function App() {
             👀 {visitors.toLocaleString()} {visitors === 1 ? "visitor" : "visitors"} so far
           </p>
         )}
-        <p>Your photo is deleted from the server within an hour.</p>
+        <p>Our AWS budget is tiny, so we don't store your photos</p>
       </footer>
     </div>
   );
