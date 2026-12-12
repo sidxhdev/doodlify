@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactElement } from "react";
 import { absolute, createJob, getJob, getOptions, type Job, type Motion, type Style } from "./api";
 import { forgetCreator, loadCreator, type Creator } from "./creator";
-import { CrayonIcon, Decorations, PaintIcon, Squiggle } from "./Doodles";
+import {
+  AuraIcon,
+  CrayonIcon,
+  Decorations,
+  EyesIcon,
+  PaintIcon,
+  RibbonIcon,
+  RingsIcon,
+  SpiralsIcon,
+  Squiggle,
+  StarIcon,
+  StickerIcon,
+} from "./Doodles";
 import Gate from "./Gate";
 import { shrinkPhoto } from "./shrink";
 import { visitorCount } from "./visitors";
@@ -9,7 +21,17 @@ import { visitorCount } from "./visitors";
 const STYLES: { id: Style; name: string; blurb: string; Icon: () => ReactElement }[] = [
   { id: "crayon", name: "Crayon", blurb: "Rainbow outlines and stars. Best for one person.", Icon: CrayonIcon },
   { id: "paint", name: "Paint", blurb: "Wavy white outline and wall doodles. Best for groups.", Icon: PaintIcon },
+  { id: "star", name: "Star", blurb: "A giant yellow star behind you, plus little stars and sparkles.", Icon: StarIcon },
+  { id: "rings", name: "Rings", blurb: "Wobbly yellow rings around your head and red stamped stars.", Icon: RingsIcon },
+  { id: "spirals", name: "Spirals", blurb: "Crayon spirals all over and a wavy aura line.", Icon: SpiralsIcon },
+  { id: "sticker", name: "Sticker", blurb: "A pink paper cutout around you and little doodles.", Icon: StickerIcon },
+  { id: "ribbon", name: "Ribbon", blurb: "A looping pink ribbon with a heart, stars and sparkles.", Icon: RibbonIcon },
+  { id: "eyes", name: "Eyes", blurb: "Fish, leaf or flower line art around your eyes.", Icon: EyesIcon },
+  { id: "aura", name: "Aura", blurb: "A striped pink halo, lime rays and heart sunglasses.", Icon: AuraIcon },
 ];
+
+// What an older server (before the new styles) can draw, until it says otherwise.
+const BASIC_STYLES = ["crayon", "paint"];
 
 const MOTIONS: { id: Motion; name: string; blurb: string }[] = [
   { id: "push", name: "Push in", blurb: "Slowly moves closer" },
@@ -34,6 +56,7 @@ export default function App() {
   const [preview, setPreview] = useState<string | null>(null);
   const [style, setStyle] = useState<Style>("crayon");
   const [motion, setMotion] = useState<Motion>("push");
+  const [available, setAvailable] = useState<string[]>(BASIC_STYLES);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visitors, setVisitors] = useState<number | null>(null);
@@ -43,10 +66,16 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // Asking for the options also wakes up a sleeping server early.
+  // Which styles the server can draw (asking also wakes up a sleeping server early).
   useEffect(() => {
-    getOptions().catch(() => undefined);
+    getOptions()
+      .then((o) => {
+        if (o.styles?.length) setAvailable(o.styles);
+      })
+      .catch(() => undefined);
   }, []);
+
+  const styles = STYLES.filter((s) => available.includes(s.id));
 
   useEffect(() => {
     visitorCount().then(setVisitors);
@@ -245,7 +274,7 @@ export default function App() {
                 <span className="num">2</span> Pick a style
               </h2>
               <div className="choices two">
-                {STYLES.map(({ id, name, blurb, Icon }) => (
+                {styles.map(({ id, name, blurb, Icon }) => (
                   <button
                     key={id}
                     className={`choice ${style === id ? "on" : ""}`}

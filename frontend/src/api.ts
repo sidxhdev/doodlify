@@ -4,7 +4,16 @@ import type { Creator } from "./creator";
 
 const API = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
-export type Style = "crayon" | "paint";
+export type Style =
+  | "crayon"
+  | "paint"
+  | "star"
+  | "rings"
+  | "spirals"
+  | "sticker"
+  | "ribbon"
+  | "eyes"
+  | "aura";
 export type Motion = "push" | "orbit" | "sway";
 
 export interface Job {
@@ -39,8 +48,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-// Only used to wake the server up early; the answer is not needed.
-export const getOptions = () => call<unknown>("/api/options");
+export interface Options {
+  max_upload_mb: number;
+  max_video_seconds: number;
+  styles?: string[]; // missing on an older server, which only has crayon and paint
+}
+
+// Also wakes a sleeping server up early.
+export const getOptions = () => call<Options>("/api/options");
 
 export function createJob(file: File, style: Style, motion: Motion, me: Creator): Promise<Job> {
   const form = new FormData();
@@ -65,6 +80,7 @@ export interface CreatorRow {
   email: string;
   style: string;
   motion: string;
+  photo?: string | null; // file name of the saved photo (older records have none)
 }
 
 // Who made videos, newest first. Needs the admin key (the server's ADMIN_KEY).
@@ -81,4 +97,14 @@ export async function getCreators(key: string): Promise<CreatorRow[]> {
   }
   if (!res.ok) throw new Error(await readError(res));
   return (await res.json()).creators as CreatorRow[];
+}
+
+// One saved photo, as a temporary in-page address (images can't send the admin key by themselves).
+export async function getPhoto(key: string, name: string): Promise<string> {
+  const res = await fetch(`${API}/api/admin/photos/${encodeURIComponent(name)}`, {
+    headers: { "X-Admin-Key": key },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Photo not found (error ${res.status}).`);
+  return URL.createObjectURL(await res.blob());
 }

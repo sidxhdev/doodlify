@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { getCreators, type CreatorRow } from "./api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { getCreators, getPhoto, type CreatorRow } from "./api";
 
 // The hidden /email page: who made videos. Only for the owner. Nothing links here, and the list
 // only loads with the admin key (ADMIN_KEY on the server), which is kept for this browser tab only.
@@ -35,6 +35,49 @@ function downloadCsv(rows: CreatorRow[]) {
   const a = Object.assign(document.createElement("a"), { href: url, download: "doodlify-creators.csv" });
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// A photo thumbnail. It loads when it scrolls into view; click it to open the photo full size.
+function Thumb({ name, adminKey }: { name: string; adminKey: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(([e]) => e.isIntersecting && setVisible(true), { rootMargin: "200px" });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let gone = false;
+    let made: string | null = null;
+    getPhoto(adminKey, name).then(
+      (u) => (gone ? URL.revokeObjectURL(u) : ((made = u), setUrl(u))),
+      () => !gone && setFailed(true),
+    );
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [visible, name, adminKey]);
+
+  if (failed) return <span className="thumb empty">gone</span>;
+  return (
+    <span ref={box} className="thumb-box">
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" title="Open full size">
+          <img className="thumb" src={url} alt="Uploaded photo" />
+        </a>
+      ) : (
+        <span className="thumb empty" />
+      )}
+    </span>
+  );
 }
 
 const when = (iso: string) => {
@@ -145,6 +188,7 @@ export default function Admin() {
                 <table>
                   <thead>
                     <tr>
+                      <th>Photo</th>
                       <th>When</th>
                       <th>Name</th>
                       <th>Email</th>
@@ -155,6 +199,7 @@ export default function Admin() {
                   <tbody>
                     {rows.map((r, i) => (
                       <tr key={i}>
+                        <td>{r.photo ? <Thumb name={r.photo} adminKey={key} /> : <span className="thumb empty">none</span>}</td>
                         <td>{when(r.time)}</td>
                         <td>{r.name}</td>
                         <td>

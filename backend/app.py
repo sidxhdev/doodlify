@@ -5,9 +5,10 @@ Upload a photo or video, then poll the job until the doodled video is ready.
     POST /api/jobs               multipart form: file, name, email, style, motion, crowd  -> job
     GET  /api/jobs/{id}          job status and progress
     GET  /api/jobs/{id}/result   the finished mp4 (add ?download=1 to save it as a file)
-    GET  /api/options            upload limits, for the website
+    GET  /api/options            upload limits and the styles this server can draw
     GET  /api/health             for Render's health check
     GET  /api/admin/creators     who made videos (needs the X-Admin-Key header = ADMIN_KEY)
+    GET  /api/admin/photos/{name}  a saved photo from that list (same header)
 
 Jobs run one at a time in a background thread (see WORKERS) and are kept in memory;
 uploads and results are deleted after JOB_TTL_SECONDS.
@@ -36,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from engine import MOTIONS, STYLES, DoodlifyError, Settings, kind_of, process_file  # noqa: E402
 from engine.media import duration_of  # noqa: E402
+from engine.people import mediapipe_available  # noqa: E402
 from engine.models import ensure_all  # noqa: E402
 
 try:  # works both as `backend.app` (uvicorn) and from inside backend/
@@ -146,9 +148,16 @@ def health() -> dict:
     return {"ok": True}
 
 
+def available_styles() -> list[str]:
+    """Styles this server can draw: ones that need face landmarks only when MediaPipe is installed."""
+    landmarks = mediapipe_available()
+    return [name for name, cls in STYLES.items() if landmarks or not cls.NEEDS_LANDMARKS]
+
+
 @app.get("/api/options")
 def options() -> dict:
-    return {"max_upload_mb": MAX_UPLOAD_MB, "max_video_seconds": MAX_VIDEO_SECONDS}
+    return {"max_upload_mb": MAX_UPLOAD_MB, "max_video_seconds": MAX_VIDEO_SECONDS,
+            "styles": available_styles()}
 
 
 @app.post("/api/jobs", status_code=202)
@@ -161,8 +170,8 @@ async def create_job(file: UploadFile, style: Annotated[str, Form()] = "crayon",
         raise HTTPException(400, "Please enter your name.")
     if not creators.valid_email(email):
         raise HTTPException(400, "Please enter a valid email address.")
-    if style not in STYLES:
-        raise HTTPException(400, f"Unknown style. Choose one of: {', '.join(STYLES)}.")
+    if style not in available_styles():
+        raise HTTPException(400, f"Unknown style. Choose one of: {', '.join(available_styles())}.")
     if motion not in MOTIONS:
         raise HTTPException(400, f"Unknown camera move. Choose one of: {', '.join(MOTIONS)}.")
     ext = Path(file.filename or "").suffix.lower()
@@ -185,7 +194,8 @@ async def create_job(file: UploadFile, style: Annotated[str, Form()] = "crayon",
     job = Job(id=job_id, kind=kind, settings=Settings(style=style, motion=motion, crowd=crowd, device=DEVICE),
               src=src, dir=job_dir, created=time.time())
     jobs[job_id] = job
-    creators.save(name, email, style, motion)
+    photo = creators.keep_photo(src, job_id) if kind == "photo" else None
+    creators.save(name, email, style, motion, photo)
     pool.submit(_run, job)
     return job.public()
 
@@ -208,11 +218,24 @@ def get_result(job_id: str, download: bool = False) -> FileResponse:
     return FileResponse(job.result, media_type="video/mp4")
 
 
-@app.get("/api/admin/creators")
-def list_creators(x_admin_key: Annotated[str | None, Header()] = None) -> dict:
+def _check_admin(key: str | None) -> None:
     if not creators.ADMIN_KEY:
         raise HTTPException(404, "Not found")  # admin page switched off: look like it does not exist
-    if not creators.is_admin(x_admin_key):
+    if not creators.is_admin(key):
         raise HTTPException(401, "Wrong admin key.")
+
+
+@app.get("/api/admin/creators")
+def list_creators(x_admin_key: Annotated[str | None, Header()] = None) -> dict:
+    _check_admin(x_admin_key)
     rows = creators.load()
     return {"count": len(rows), "creators": rows}
+
+
+@app.get("/api/admin/photos/{name}")
+def get_photo(name: str, x_admin_key: Annotated[str | None, Header()] = None) -> FileResponse:
+    _check_admin(x_admin_key)
+    path = creators.photo_path(name)
+    if path is None:
+        raise HTTPException(404, "This photo was not found.")
+    return FileResponse(path, headers={"Cache-Control": "private, no-store"})

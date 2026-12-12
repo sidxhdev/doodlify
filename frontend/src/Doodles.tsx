@@ -113,3 +113,164 @@ export function PaintIcon() {
     </svg>
   );
 }
+
+// ---------- icons for the newer styles (same 100x80 card as above) ----------
+
+function Person({ fill = "#6b7a8f" }: { fill?: string }) {
+  return (
+    <g fill={fill}>
+      <circle cx="50" cy="33" r="11" />
+      <path d="M32 80c0-16 8-26 18-26s18 10 18 26z" />
+    </g>
+  );
+}
+
+const starPath = (cx: number, cy: number, r: number) => {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.47 : r;
+    return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M${pts.join("L")}Z`;
+};
+
+const sparklePath = (cx: number, cy: number, r: number, tall = 1) =>
+  `M${cx} ${cy - r * tall}Q${cx + r * 0.15} ${cy - r * 0.15} ${cx + r} ${cy}Q${cx + r * 0.15} ${cy + r * 0.15} ${cx} ${cy + r * tall}` +
+  `Q${cx - r * 0.15} ${cy + r * 0.15} ${cx - r} ${cy}Q${cx - r * 0.15} ${cy - r * 0.15} ${cx} ${cy - r * tall}Z`;
+
+export function StarIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#2b2d42" />
+      <path d={starPath(39, 40, 33)} fill="#ffd23f" transform="translate(2 2)" />
+      <path d={starPath(39, 40, 33)} fill="none" stroke="#e5383b" strokeWidth="2" />
+      <Person fill="#8d99ae" />
+      <path d={starPath(84, 16, 7)} fill="#ffd23f" stroke="#e5383b" strokeWidth="1.2" />
+      <path d={sparklePath(84, 52, 6)} fill="none" stroke="#e5383b" strokeWidth="1.5" />
+      <circle cx="75" cy="33" r="2" fill="#ffd23f" />
+      <circle cx="92" cy="68" r="1.6" fill="#ffd23f" />
+    </svg>
+  );
+}
+
+export function RingsIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#2b2d42" />
+      <g fill="none" stroke="#ffd23f" strokeWidth="3">
+        <circle cx="50" cy="33" r="19" />
+        <circle cx="51" cy="32" r="29" />
+        <circle cx="49" cy="34" r="40" />
+      </g>
+      <Person fill="#8d99ae" />
+      <g fill="#e5383b">
+        <path d={starPath(24, 18, 5)} />
+        <path d={starPath(77, 13, 4.5)} />
+        <path d={starPath(82, 47, 5)} />
+      </g>
+    </svg>
+  );
+}
+
+export function SpiralsIcon() {
+  const spiral = (x: number, y: number, s: number) =>
+    `M${x} ${y}m0 -${s * 0.3}a${s * 0.3} ${s * 0.3} 0 1 1 -${s * 0.3} ${s * 0.3}a${s * 0.6} ${s * 0.6} 0 1 1 ${s * 0.6} ${s * 0.6}a${s} ${s} 0 1 1 -${s} -${s}`;
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#33415c" />
+      <g fill="none" stroke="#ffd23f" strokeWidth="2.2" strokeLinecap="round">
+        <path d={spiral(13, 15, 7)} />
+        <path d={spiral(86, 14, 6)} />
+        <path d={spiral(14, 55, 8)} />
+        <path d={spiral(87, 52, 7)} />
+        <path d="M27 80c0-14 4-22 10-26-6-4-8-22 2-30s22-8 26 2 0 24-4 28c8 4 12 14 12 26" strokeWidth="2.5" />
+      </g>
+      <Person fill="#8d99ae" />
+    </svg>
+  );
+}
+
+export function StickerIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#3d405b" />
+      <path d="M25 80l2-18 8-10 2-10-3-12 6-12 12-4 12 5 4 12-3 12 3 9 10 8 1 20z" fill="#ff8fc8" stroke="#111" strokeWidth="1.2" />
+      <Person fill="#8d99ae" />
+      <g fill="none" stroke="#fff0a8" strokeWidth="2" strokeLinecap="round">
+        <path d="M12 14v8M8 18h8" />
+        <path d="M84 12l6 6M90 12l-6 6" />
+        <path d="M88 44c-3-4-8 0-3 5l3 3 3-3c5-5 0-9-3-5z" />
+        <path d="M13 44v8" />
+        <circle cx="13" cy="56" r="0.6" />
+      </g>
+    </svg>
+  );
+}
+
+export function RibbonIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#dfe8f1" />
+      <path
+        d="M-2 54C8 50 14 48 18 46c-6-8-12-18-4-22 6-2 8 6 6 10 0-4 4-12 10-8 6 6-4 16-10 20 14-4 30-2 46 0 2-8 10-10 12-4s-6 8-10 4c8 2 22 0 34-4"
+        fill="none"
+        stroke="#ff5fb4"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <Person />
+      <path d={starPath(84, 14, 5)} fill="none" stroke="#8a4fd6" strokeWidth="1.5" />
+      <path d={sparklePath(70, 10, 4)} fill="none" stroke="#e6b800" strokeWidth="1.5" />
+      <path d="M30 12c-2-3-6 0-2 4l2 2 2-2c4-4 0-7-2-4z" fill="#ff9fcf" />
+    </svg>
+  );
+}
+
+export function EyesIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <rect width="100" height="80" rx="10" fill="#dfe8f1" />
+      <ellipse cx="50" cy="42" rx="26" ry="32" fill="#f1c9a5" />
+      <path d="M24 30c4-22 48-22 52 0-10-8-42-8-52 0z" fill="#5a3d2b" />
+      <circle cx="39" cy="40" r="3" fill="#2b2d42" />
+      <circle cx="61" cy="40" r="3" fill="#2b2d42" />
+      <g fill="none" strokeWidth="2" strokeLinecap="round">
+        <path d="M30 40q9-10 18 0q-9 10-18 0z" stroke="#2a73cf" />
+        <path d="M52 40q9-10 18 0q-9 10-18 0z" stroke="#2a73cf" />
+        <path d="M30 40l-6-4v8z" stroke="#ff8c1a" />
+        <path d="M70 40l6-4v8z" stroke="#ff8c1a" />
+        <circle cx="22" cy="28" r="2" stroke="#ff8c1a" />
+        <circle cx="78" cy="27" r="2.4" stroke="#2a73cf" />
+        <circle cx="81" cy="20" r="1.5" stroke="#ff8c1a" />
+      </g>
+      <path d="M42 58q8 5 16 0" fill="none" stroke="#a0522d" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function AuraIcon() {
+  const body = "M24 80c0-18 6-28 12-32-6-6-8-24 2-32s22-8 26 2 0 24-4 30c8 4 16 14 16 32";
+  return (
+    <svg className="icon" viewBox="0 0 100 80" aria-hidden="true">
+      <defs>
+        <pattern id="aura-stripes" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="5" height="5" fill="#fff" />
+          <rect width="2.5" height="5" fill="#e5383b" />
+        </pattern>
+      </defs>
+      <rect width="100" height="80" rx="10" fill="#dfe8f1" />
+      <path d={body} fill="none" stroke="#fff" strokeWidth="26" />
+      <path d={body} fill="none" stroke="url(#aura-stripes)" strokeWidth="22" />
+      <path d={body} fill="none" stroke="#ff9fcf" strokeWidth="12" />
+      <path d={body} fill="none" stroke="#fff" strokeWidth="3" />
+      <g stroke="#a6e22e" strokeWidth="2.5" strokeLinecap="round">
+        <path d="M50 4v-6M28 12l-4-4M72 12l4-4M18 28h-6M82 28h6" />
+      </g>
+      <Person />
+      <g fill="#ff5fb4" stroke="#fff" strokeWidth="1">
+        <path d="M45 30c-2-3-6 0-2 4l2 2 2-2c4-4 0-7-2-4z" />
+        <path d="M55 30c-2-3-6 0-2 4l2 2 2-2c4-4 0-7-2-4z" />
+      </g>
+    </svg>
+  );
+}

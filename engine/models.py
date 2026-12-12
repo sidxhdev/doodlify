@@ -20,10 +20,24 @@ MODELS = {
     ),
 }
 
+# Only used when MediaPipe is installed (optional): face and body landmarks for placing doodles.
+OPTIONAL_MODELS = {
+    "face_landmarks": (
+        "face_landmarker.task",
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/"
+        "face_landmarker.task",
+    ),
+    "pose_landmarks": (
+        "pose_landmarker_lite.task",
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/"
+        "pose_landmarker_lite.task",
+    ),
+}
+
 
 def model_path(key: str, log=print) -> Path:
     """Return the local path of a model, downloading it the first time."""
-    name, url = MODELS[key]
+    name, url = MODELS[key] if key in MODELS else OPTIONAL_MODELS[key]
     path = MODELS_DIR / name
     if path.exists() and path.stat().st_size > 1_000_000:
         return path
