@@ -21,13 +21,14 @@ There are three ways to use it:
 ## Use the website
 
 1. Open the Doodlify website.
-2. **Choose a photo** (JPG, PNG or WEBP). Photos over 1 MB are made smaller automatically before uploading.
-3. **Pick a style:** Crayon or Paint.
-4. **Pick a camera move:** Push in, Orbit or Sway.
-5. Press **Doodlify it!** and wait about a minute.
-6. Watch your video and press **Download video**.
+2. **Type your name and email** (asked once; the website remembers you).
+3. **Choose a photo** (JPG, PNG or WEBP). Photos over 1 MB are made smaller automatically before uploading.
+4. **Pick a style:** Crayon or Paint.
+5. **Pick a camera move:** Push in, Orbit or Sway.
+6. Press **Doodlify it!** and wait about a minute.
+7. Watch your video and press **Download video**.
 
-Your photo is deleted from the server within an hour.
+Your photo is deleted from the server within an hour. Your name and email are kept, so the site owner knows who made each video.
 
 ---
 
@@ -120,6 +121,7 @@ doodlify/
   doodlify.py             folder tool (command line)
   run.sh, run.bat         double-click launchers
   backend/app.py          FastAPI web API
+  backend/creators.py     saves who made each video (name, email) for the hidden /email page
   frontend/               React + TypeScript website (Vite)
   Dockerfile              backend image (AWS, Render, any Docker host)
   deploy/aws/             AWS EC2 setup script, Docker Compose and Caddy (HTTPS)
@@ -241,6 +243,8 @@ At the end, it prints your backend address, for example:
 https://3-110-25-7.sslip.io
 ```
 
+The first time, it also prints your **admin key**: the password for the hidden `/email` page (see step 4). Save it somewhere safe.
+
 ([sslip.io](https://sslip.io) turns the server's IP into a free web name, so HTTPS works without buying a domain. To use your own domain, point it at the Elastic IP and run `sudo DOMAIN=api.example.com bash setup.sh`.)
 
 Check that `https://YOUR-ADDRESS/api/health` shows `{"ok":true}`. The first time, HTTPS can take a minute to start.
@@ -259,7 +263,7 @@ sudo docker compose restart api   # restart the backend
 Good to know:
 
 - Videos are made one at a time (about 15-25 s per photo on a t3.small). Other visitors wait in line, and the website shows their place.
-- To handle more traffic, stop the instance and change its **instance type** to a bigger one (more CPUs). Then raise `WORKERS` in `deploy/aws/docker-compose.yml` to match.
+- To handle more traffic, stop the instance and change its **instance type** to a bigger one (more CPUs). Then add a line such as `WORKERS=2` to `/opt/doodlify/deploy/aws/.env` and run setup again (it keeps your extra lines).
 - **Cost:** you pay while the server runs, unless the Free Tier or your credits cover it. **Stop** or **terminate** the instance when you do not need it, and release the Elastic IP after terminating, or it is charged.
 
 #### 2. Website on Vercel
@@ -292,6 +296,14 @@ Several addresses: separate them with commas, for example `https://a.vercel.app,
 
 Open the Vercel address and make a video to check everything works.
 
+#### 4. See who made videos (hidden page)
+
+Open `https://YOUR-SITE/email` (for example https://doodlify.sidxh.com/email). Nothing on the website links to it. Type your admin key to see everyone who made a video: when, name, email, style and camera move. **Download CSV** saves the list for Excel or Google Sheets. The key is kept only until you close the tab, or press **Lock**.
+
+- Forgot the key? On the server: `sudo grep ADMIN_KEY /opt/doodlify/deploy/aws/.env`
+- Choose your own key: run setup with it, for example `sudo ADMIN_KEY=your-password bash /opt/doodlify/deploy/aws/setup.sh https://YOUR-SITE`. Later runs keep it. (Don't put the key in the code: the repository is public.)
+- The list is saved on the server in a Docker volume (`doodlify_data`), so updates keep it. Copy it to your home folder with `cd /opt/doodlify/deploy/aws && sudo docker compose cp api:/app/data/creators.jsonl ~/`.
+
 #### Other option: Render (paid)
 
 [render.yaml](render.yaml) deploys the same backend on Render: **New > Blueprint** > pick the repository > set `ALLOWED_ORIGINS` > **Apply**. Render's Free and Starter plans (512 MB) are too small: in testing, the server ran out of memory at 512 MB. `render.yaml` uses the Standard plan (2 GB), which needs a card.
@@ -308,6 +320,8 @@ Open the Vercel address and make a video to check everything works.
 | `DEVICE` | `auto` | `auto`, `cpu` or `gpu` |
 | `JOBS_DIR` | system temp folder | Where uploads and results are stored |
 | `DOODLIFY_MODELS` | `models/` | Where the model files are stored |
+| `ADMIN_KEY` | none | Password for the hidden `/email` page. Without it, the list is turned off. `setup.sh` creates one. |
+| `DATA_DIR` | `data/` | Where the list of who made videos is saved (`creators.jsonl`) |
 
 Website setting: `VITE_API_URL` (see [frontend/.env.example](frontend/.env.example)). The website's own photo limit (photos only, 1 MB, bigger photos shrunk in the browser) is `MAX_UPLOAD_MB` in [frontend/src/App.tsx](frontend/src/App.tsx).
 
@@ -315,11 +329,12 @@ Website setting: `VITE_API_URL` (see [frontend/.env.example](frontend/.env.examp
 
 | Request | What it does |
 |---|---|
-| `POST /api/jobs` | Form fields: `file`, `style` (`crayon`/`paint`), `motion` (`push`/`orbit`/`sway`), `crowd` (`true`/`false`). Returns a job. |
+| `POST /api/jobs` | Form fields: `file`, `name`, `email` (both required), `style` (`crayon`/`paint`), `motion` (`push`/`orbit`/`sway`), `crowd` (`true`/`false`). Returns a job. |
 | `GET /api/jobs/{id}` | `status` (`queued`, `running`, `done`, `error`), `progress` (0 to 1), `message`, and `ahead` while queued |
 | `GET /api/jobs/{id}/result` | The mp4. Add `?download=1` to download it as a file. |
 | `GET /api/options` | Upload limits |
 | `GET /api/health` | `{"ok": true}` |
+| `GET /api/admin/creators` | Who made videos, newest first. Needs header `X-Admin-Key`. Used by the hidden `/email` page. |
 
 Jobs run one at a time and are kept in memory, so they are lost when the server restarts.
 

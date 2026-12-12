@@ -9,6 +9,8 @@
 # Optional settings:
 #   REPO=https://github.com/you/doodlify.git   which repository to install from
 #   DOMAIN=api.example.com                    your own domain (default: <server-ip>.sslip.io)
+#   ADMIN_KEY=your-password                   password for the hidden /email page (default: a random one,
+#                                             made once and kept on later runs)
 set -euo pipefail
 
 ORIGINS="${1:-*}"
@@ -52,10 +54,29 @@ if [ -z "${DOMAIN:-}" ]; then
   IP="$(curl -fsS https://checkip.amazonaws.com)"
   DOMAIN="$(echo "$IP" | tr . -).sslip.io"
 fi
-cat > "$DIR/deploy/aws/.env" <<EOF
-DOMAIN=$DOMAIN
-ALLOWED_ORIGINS=$ORIGINS
-EOF
+
+# Settings file. Keep the admin key and any other lines you added (WORKERS, ...).
+# The first time, create an admin key: the password for the hidden /email page.
+ENV_FILE="$DIR/deploy/aws/.env"
+touch "$ENV_FILE"
+NEW_KEY=""
+if [ -n "${ADMIN_KEY:-}" ]; then
+  NEW_KEY=1  # given on the command line: use it (and show it at the end)
+else
+  ADMIN_KEY="$(grep -E '^ADMIN_KEY=' "$ENV_FILE" | cut -d= -f2- || true)"
+fi
+if [ -z "$ADMIN_KEY" ]; then
+  ADMIN_KEY="$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+  NEW_KEY=1
+fi
+OTHER="$(grep -vE '^(DOMAIN|ALLOWED_ORIGINS|ADMIN_KEY)=' "$ENV_FILE" || true)"
+{
+  echo "DOMAIN=$DOMAIN"
+  echo "ALLOWED_ORIGINS=$ORIGINS"
+  echo "ADMIN_KEY=$ADMIN_KEY"
+  if [ -n "$OTHER" ]; then echo "$OTHER"; fi
+} > "$ENV_FILE"
+chmod 600 "$ENV_FILE"  # it holds the admin key
 
 # 5. Build and start (the first build takes about 10 minutes).
 echo "Building and starting Doodlify..."
@@ -68,3 +89,11 @@ echo "Done. Your backend address is:"
 echo "  https://$DOMAIN"
 echo "Check it (may take a minute for HTTPS to be ready):"
 echo "  https://$DOMAIN/api/health"
+echo
+if [ -n "$NEW_KEY" ]; then
+  echo "Your admin key for the hidden /email page (keep it secret, save it somewhere safe):"
+  echo "  $ADMIN_KEY"
+else
+  echo "Admin key for the /email page is unchanged. To see it:"
+  echo "  sudo grep ADMIN_KEY $ENV_FILE"
+fi

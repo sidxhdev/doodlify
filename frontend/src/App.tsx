@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactElement } from "react";
 import { absolute, createJob, getJob, getOptions, type Job, type Motion, type Style } from "./api";
+import { forgetCreator, loadCreator, type Creator } from "./creator";
 import { CrayonIcon, Decorations, PaintIcon, Squiggle } from "./Doodles";
+import Gate from "./Gate";
 import { shrinkPhoto } from "./shrink";
+import { visitorCount } from "./visitors";
 
 const STYLES: { id: Style; name: string; blurb: string; Icon: () => ReactElement }[] = [
   { id: "crayon", name: "Crayon", blurb: "Rainbow outlines and stars. Best for one person.", Icon: CrayonIcon },
@@ -26,12 +29,14 @@ const STEP_TEXT: Record<string, string> = {
 };
 
 export default function App() {
+  const [me, setMe] = useState<Creator | null>(loadCreator);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [style, setStyle] = useState<Style>("crayon");
   const [motion, setMotion] = useState<Motion>("push");
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [visitors, setVisitors] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [shrunk, setShrunk] = useState(false);
@@ -41,6 +46,10 @@ export default function App() {
   // Asking for the options also wakes up a sleeping server early.
   useEffect(() => {
     getOptions().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    visitorCount().then(setVisitors);
   }, []);
 
   useEffect(() => {
@@ -94,16 +103,22 @@ export default function App() {
   }
 
   async function start() {
-    if (!file) return;
+    if (!file || !me) return;
     setUploading(true);
     setError(null);
     try {
-      setJob(await createJob(file, style, motion));
+      setJob(await createJob(file, style, motion, me));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setUploading(false);
     }
+  }
+
+  function notMe() {
+    forgetCreator();
+    setMe(null);
+    reset();
   }
 
   function reset() {
@@ -128,13 +143,24 @@ export default function App() {
       </header>
 
       <main className="card">
+        {me && !working && (
+          <p className="whoami">
+            Hi {me.name}!{" "}
+            <button className="link" onClick={notMe}>
+              Not you?
+            </button>
+          </p>
+        )}
+
         {error && (
           <div className="alert" role="alert">
             {error}
           </div>
         )}
 
-        {job?.status === "done" && job.result_url ? (
+        {!me ? (
+          <Gate onDone={setMe} />
+        ) : job?.status === "done" && job.result_url ? (
           <section className="result">
             <h2>Your video is ready!</h2>
             <video src={absolute(job.result_url)} autoPlay loop muted playsInline controls />
@@ -260,7 +286,14 @@ export default function App() {
         )}
       </main>
 
-      <footer className="footer">Your photo is deleted from the server within an hour.</footer>
+      <footer className="footer">
+        {visitors !== null && (
+          <p className="visitors">
+            👀 {visitors.toLocaleString()} {visitors === 1 ? "visitor" : "visitors"} so far
+          </p>
+        )}
+        <p>Your photo is deleted from the server within an hour.</p>
+      </footer>
     </div>
   );
 }

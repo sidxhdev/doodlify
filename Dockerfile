@@ -18,6 +18,10 @@ USER app
 COPY --chown=app engine ./engine
 COPY --chown=app backend ./backend
 
+# The list of who made videos lives here (a Docker volume on the server, so it survives updates).
+RUN mkdir -p /app/data
+ENV DATA_DIR=/app/data
+
 # Bake the models into the image so the server is ready as soon as it starts.
 ENV DOODLIFY_MODELS=/app/models
 RUN python -c "from engine.models import ensure_all; ensure_all()"

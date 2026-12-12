@@ -1,5 +1,6 @@
 # Doodlify backend on one server: the API plus Caddy for automatic HTTPS.
-# setup.sh writes the .env file next to this one (DOMAIN and ALLOWED_ORIGINS).
+# Settings come from the .env file next to this one, written by setup.sh
+# (DOMAIN, ALLOWED_ORIGINS and ADMIN_KEY; other lines you add there are kept).
 services:
   api:
     build: ../..
@@ -9,6 +10,9 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       MAX_VIDEO_SECONDS: ${MAX_VIDEO_SECONDS:-10}
       WORKERS: ${WORKERS:-1}
+      ADMIN_KEY: ${ADMIN_KEY:-}  # password for the hidden /email page
+    volumes:
+      - doodlify_data:/app/data  # who made videos; kept across updates
     expose:
       - "8000"
 
@@ -28,3 +32,4 @@ services:
 
 volumes:
   caddy_data: {}
+  doodlify_data: {}

@@ -1,5 +1,7 @@
 // Talks to the FastAPI backend. VITE_API_URL is the backend address (for example your Render URL).
 // Left empty in development, where Vite forwards /api to localhost:8000.
+import type { Creator } from "./creator";
+
 const API = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 
 export type Style = "crayon" | "paint";
@@ -40,9 +42,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 // Only used to wake the server up early; the answer is not needed.
 export const getOptions = () => call<unknown>("/api/options");
 
-export function createJob(file: File, style: Style, motion: Motion): Promise<Job> {
+export function createJob(file: File, style: Style, motion: Motion, me: Creator): Promise<Job> {
   const form = new FormData();
   form.append("file", file);
+  form.append("name", me.name);
+  form.append("email", me.email);
   form.append("style", style);
   form.append("motion", motion);
   form.append("crowd", String(style === "paint"));
@@ -52,3 +56,29 @@ export function createJob(file: File, style: Style, motion: Motion): Promise<Job
 export const getJob = (id: string) => call<Job>(`/api/jobs/${encodeURIComponent(id)}`);
 
 export const absolute = (path: string) => `${API}${path}`;
+
+// ---------- hidden /email page ----------
+
+export interface CreatorRow {
+  time: string;
+  name: string;
+  email: string;
+  style: string;
+  motion: string;
+}
+
+// Who made videos, newest first. Needs the admin key (the server's ADMIN_KEY).
+export async function getCreators(key: string): Promise<CreatorRow[]> {
+  let res: Response;
+  try {
+    res = await fetch(`${API}/api/admin/creators`, { headers: { "X-Admin-Key": key }, cache: "no-store" });
+  } catch {
+    throw new Error("Can't reach the Doodlify server. Check your internet, or wait a minute and try again.");
+  }
+  if (res.status === 401) throw new Error("Wrong admin key.");
+  if (res.status === 404) {
+    throw new Error("The list is turned off: the server has no ADMIN_KEY, or it is running an old version. Run setup.sh on the server.");
+  }
+  if (!res.ok) throw new Error(await readError(res));
+  return (await res.json()).creators as CreatorRow[];
+}

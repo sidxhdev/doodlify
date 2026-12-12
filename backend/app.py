@@ -2,11 +2,12 @@
 
 Upload a photo or video, then poll the job until the doodled video is ready.
 
-    POST /api/jobs               multipart form: file, style, motion, crowd  -> job
+    POST /api/jobs               multipart form: file, name, email, style, motion, crowd  -> job
     GET  /api/jobs/{id}          job status and progress
     GET  /api/jobs/{id}/result   the finished mp4 (add ?download=1 to save it as a file)
     GET  /api/options            upload limits, for the website
     GET  /api/health             for Render's health check
+    GET  /api/admin/creators     who made videos (needs the X-Admin-Key header = ADMIN_KEY)
 
 Jobs run one at a time in a background thread (see WORKERS) and are kept in memory;
 uploads and results are deleted after JOB_TTL_SECONDS.
@@ -27,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi import FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
@@ -36,6 +37,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from engine import MOTIONS, STYLES, DoodlifyError, Settings, kind_of, process_file  # noqa: E402
 from engine.media import duration_of  # noqa: E402
 from engine.models import ensure_all  # noqa: E402
+
+try:  # works both as `backend.app` (uvicorn) and from inside backend/
+    from backend import creators  # noqa: E402
+except ImportError:
+    import creators  # type: ignore[no-redef]  # noqa: E402
 
 log = logging.getLogger("doodlify")
 logging.basicConfig(level=logging.INFO)
@@ -147,8 +153,14 @@ def options() -> dict:
 
 @app.post("/api/jobs", status_code=202)
 async def create_job(file: UploadFile, style: Annotated[str, Form()] = "crayon",
-                     motion: Annotated[str, Form()] = "push", crowd: Annotated[bool, Form()] = False) -> dict:
+                     motion: Annotated[str, Form()] = "push", crowd: Annotated[bool, Form()] = False,
+                     name: Annotated[str, Form()] = "", email: Annotated[str, Form()] = "") -> dict:
     _delete_old_jobs()
+    name, email = creators.clean_name(name), email.strip()
+    if not name:
+        raise HTTPException(400, "Please enter your name.")
+    if not creators.valid_email(email):
+        raise HTTPException(400, "Please enter a valid email address.")
     if style not in STYLES:
         raise HTTPException(400, f"Unknown style. Choose one of: {', '.join(STYLES)}.")
     if motion not in MOTIONS:
@@ -173,6 +185,7 @@ async def create_job(file: UploadFile, style: Annotated[str, Form()] = "crayon",
     job = Job(id=job_id, kind=kind, settings=Settings(style=style, motion=motion, crowd=crowd, device=DEVICE),
               src=src, dir=job_dir, created=time.time())
     jobs[job_id] = job
+    creators.save(name, email, style, motion)
     pool.submit(_run, job)
     return job.public()
 
@@ -193,3 +206,13 @@ def get_result(job_id: str, download: bool = False) -> FileResponse:
     if download:
         return FileResponse(job.result, media_type="video/mp4", filename="doodlify.mp4")
     return FileResponse(job.result, media_type="video/mp4")
+
+
+@app.get("/api/admin/creators")
+def list_creators(x_admin_key: Annotated[str | None, Header()] = None) -> dict:
+    if not creators.ADMIN_KEY:
+        raise HTTPException(404, "Not found")  # admin page switched off: look like it does not exist
+    if not creators.is_admin(x_admin_key):
+        raise HTTPException(401, "Wrong admin key.")
+    rows = creators.load()
+    return {"count": len(rows), "creators": rows}
